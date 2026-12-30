@@ -228,7 +228,7 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 .trio figcaption::before{content:'';position:absolute;left:50%;bottom:100%;translate:-50%;border:8px solid transparent;border-top:0;border-bottom:11px solid #1b052e}
 .trio figcaption::after{content:'';position:absolute;left:50%;bottom:calc(100% - 3px);translate:-50%;border:6px solid transparent;border-top:0;border-bottom:10px solid #fff}
 /* bigger pictures on the three-photo pages */
-.trio.n3{grid-template-rows:.8fr 1.2fr}
+
 #slide.wrapped.wrapped{padding:64px 30px 96px}
 .trio.trio{width:min(100%,440px);max-height:none;margin-top:0}
 .trio img,.trio video{object-position:50% 30%}
@@ -755,7 +755,12 @@ function go(i,dir=1){
 function wrapped(){
   const pics=data.gallery.map((img,n)=>({img,n})).filter(x=>x.img),vids=data.videos.map(video=>({video})),all=[],pages=[];
   while(pics.length||vids.length)all.push(...vids.splice(0,1),...pics.splice(0,2));
-  for(let k=0;k<all.length;k+=3)pages.push({trio:all.slice(k,k+3)});
+  for(let k=0;k<all.length;k+=3){
+    const t=all.slice(k,k+3);
+    // two vertical photos and no video: one big page each, so faces show
+    if(t.length===2&&!t.some(x=>x.video))pages.push({trio:[t[0]]},{trio:[t[1]]});
+    else pages.push({trio:t});
+  }
   return pages;
 }
 function open(i){
