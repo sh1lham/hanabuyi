@@ -319,8 +319,22 @@ function media(d){
   }
   return blobs.get(d);
 }
-const audio=$('#audio');if(data.song)audio.src=media(data.song);
-$('#song').onchange=e=>{const r=new FileReader();r.onload=()=>{data.song=r.result;audio.src=media(data.song);audio.play();touch()};e.target.files[0]&&r.readAsDataURL(e.target.files[0])};
+const audio=$('#audio');audio.crossOrigin='anonymous';if(data.song)audio.src=media(data.song);
+if(editable){
+  const del=document.createElement('button');del.className='edit';del.textContent='Remove song';$('#song').parentElement.after(del);
+  del.onclick=()=>{if(!data.song)return alert('There is no song.');if(!confirm('Remove the song?'))return;
+    data.song='';audio.pause();audio.removeAttribute('src');$('#song').value='';touch();alert('Removed. Tap Publish to update her page.')};
+}
+$('#song').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const label=e.target.parentElement.firstChild;
+  try{
+    label.textContent='Uploading song...';
+    data.song=CLOUD.url?await upload(f,'songs'):await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)});
+    audio.src=media(data.song);audio.play().catch(()=>{});touch();
+  }catch(x){alert('The song did not upload. Log out, log in and try again.\n'+x.message)}
+  label.textContent='Add a song';
+};
 $('#add').onclick=()=>{data.memories.push({date:'',title:'On this day',msg:'Write the memory here.'});render();touch()};
 const saveAs=(final,name)=>{
   const json=JSON.stringify({...data,final}).replace(/</g,'\\u003c');
@@ -348,6 +362,11 @@ if(CLOUD.url){
           pub.textContent='Uploading video '+(i+1)+'...';
           data.videos[i]=await upload(await(await fetch(data.videos[i])).blob());touch();data.ts=Date.now();
         }
+        if(data.song?.startsWith('data:')){
+          pub.textContent='Uploading song...';
+          const b=await(await fetch(data.song)).blob();
+          data.song=await upload(b,'songs');audio.src=data.song;touch();data.ts=Date.now();
+        }
         refresh();
         const r=await fetch(CLOUD.url+'/storage/v1/object/story/story.json',{method:'POST',headers:{apikey:CLOUD.key,Authorization:'Bearer '+token,'x-upsert':'true','Content-Type':'application/json'},body:JSON.stringify({...data,final:true})});
         if(!r.ok)throw new Error(await r.text());
@@ -370,8 +389,12 @@ if(CLOUD.url){
 // blooming rose
 const rc=$('#rose').getContext('2d');let t0=performance.now();
 $('#rose').onclick=()=>t0=performance.now();
+let bloomed=false;
 function rose(now){
   const g=Math.min(1,Math.max(0,(now-t0)/4000));
+  if(g<1)bloomed=false;
+  if(bloomed||$('#walk').classList.contains('on')||scrollY>innerHeight)return requestAnimationFrame(rose);
+  bloomed=g===1;
   rc.clearRect(0,0,600,600);
   for(let k=0;k<5;k++){rc.save();rc.translate(300,300);rc.rotate(k*1.257+.4);rc.fillStyle='#3f7a4c';rc.beginPath();rc.moveTo(0,0);rc.quadraticCurveTo(170*g,-70*g,295*g,0);rc.quadraticCurveTo(170*g,70*g,0,0);rc.fill();rc.restore()}
   drawRose(rc,300,300,250,g,Math.sin(now/2500)*.08);
@@ -383,7 +406,7 @@ requestAnimationFrame(rose);
 const pc=$('#petals'),px=pc.getContext('2d');
 const size=()=>{pc.width=innerWidth;pc.height=innerHeight};size();onresize=size;
 const make=(x,y,heart)=>({x,y,heart,s:6+Math.random()*9,v:.5+Math.random(),a:Math.random()*6,vx:heart?Math.random()*6-3:0,vy:heart?-3-Math.random()*6:0});
-let bits=Array.from({length:35},()=>make(Math.random()*innerWidth,Math.random()*innerHeight));
+let bits=Array.from({length:18},()=>make(Math.random()*innerWidth,Math.random()*innerHeight));
 (function fall(){
   px.clearRect(0,0,pc.width,pc.height);
   bits=bits.filter(b=>!b.heart||b.y<pc.height+30);
@@ -479,11 +502,36 @@ const walk=$('#walk');
 function mk(tag,cls,parent,text){const n=document.createElement(tag);n.className=cls;n.textContent=text||'';parent&&parent.append(n);return n}
 const photos=()=>[data.hero,...data.memories.map(m=>m.img),...data.gallery].filter(Boolean);
 data.videos=data.videos||[];data.caps=data.caps||[];
-function fade(to){clearInterval(fader);
-  const old=audio.volume;audio.volume=Math.abs(old-.5)<.01?.4:.5;const fixed=audio.volume===1;audio.volume=old;
-  if(fixed){if(!to)audio.pause();return}
-  fader=setInterval(()=>{const d=to-audio.volume;audio.volume=Math.abs(d)<.05?to:audio.volume+Math.sign(d)*.05;if(audio.volume===to){clearInterval(fader);if(!to)audio.pause()}},100)}
-function play(){if(!audio.getAttribute('src'))return;audio.volume=0;audio.play();fade(1)}
+// fades use Web Audio, because iPhone ignores audio.volume
+let ctx,gain,resumeMusic=false;
+function wire(){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  if(!ctx&&AC){ctx=new AC();gain=ctx.createGain();ctx.createMediaElementSource(audio).connect(gain);gain.connect(ctx.destination)}
+  if(ctx&&ctx.state!=='running')ctx.resume();
+}
+function fade(to){
+  clearTimeout(fader);
+  if(!gain){if(!to)audio.pause();return}
+  const t=ctx.currentTime,now=gain.gain.value;
+  gain.gain.cancelScheduledValues(t);gain.gain.setValueAtTime(now,t);gain.gain.linearRampToValueAtTime(to,t+(to?2.5:1));
+  if(!to)fader=setTimeout(()=>audio.pause(),1000);
+}
+function play(){
+  if(!audio.getAttribute('src')||document.hidden)return;
+  wire();if(gain&&audio.paused){gain.gain.cancelScheduledValues(0);gain.gain.value=0}
+  audio.play().catch(()=>{});fade(1);
+}
+addEventListener('click',()=>ctx&&ctx.state!=='running'&&ctx.resume(),true);
+// leaving the page stops the music, coming back continues it
+function away(){
+  if(!audio.paused)resumeMusic=true;
+  clearTimeout(fader);audio.pause();document.querySelectorAll('video').forEach(v=>v.pause());
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)return away();
+  if(resumeMusic){resumeMusic=false;play()}
+});
+addEventListener('pagehide',away);
 function heart(el){
   const p=photos();el.innerHTML='';let k=0;
   for(let y=0;y<9;y++)for(let x=0;x<11;x++){
@@ -535,8 +583,8 @@ if(editable){
 const addV=mk('label','btn edit',extra,'Add videos');
 const vin=mk('input','',addV);vin.type='file';vin.accept='video/*';vin.multiple=true;vin.hidden=true;
 // online: each video is its own file in Supabase, the story only keeps its link
-async function upload(blob){
-  const name='videos/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+(blob.type.includes('quicktime')?'.mov':blob.type.includes('webm')?'.webm':'.mp4');
+async function upload(blob,folder='videos'){
+  const name=folder+'/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+(folder==='songs'?(/mp4|m4a|aac/.test(blob.type)?'.m4a':'.mp3'):blob.type.includes('quicktime')?'.mov':blob.type.includes('webm')?'.webm':'.mp4');
   const r=await fetch(CLOUD.url+'/storage/v1/object/story/'+name,{method:'POST',headers:{apikey:CLOUD.key,Authorization:'Bearer '+token,'Content-Type':blob.type||'video/mp4'},body:blob});
   if(!r.ok)throw new Error(await r.text());
   return CLOUD.url+'/storage/v1/object/public/story/'+name;
@@ -579,7 +627,7 @@ function refresh(){
   data.videos.forEach((src,i)=>{
     const box=mk('div','',vids);
     if(CLOUD.url&&src.startsWith('data:'))mk('p','',box,'Video '+(i+1)+' will upload when you tap Publish.');
-    else{const v=mk('video','',box);v.preload='metadata';v.src=media(src);v.controls=true;v.playsInline=true;
+    else{const v=mk('video','',box);v.preload='none';v.src=media(src);v.controls=true;v.playsInline=true;
       v.onplay=()=>fade(0);v.onpause=()=>walk.classList.contains('on')||play();}
     const del=mk('button','edit',box,'Remove');del.onclick=()=>{data.videos.splice(i,1);refresh();touch()};
   });
@@ -612,7 +660,7 @@ function go(i,dir=1){
         pic.onpointerup=()=>{from=null;pic.style.translate=''}}
     }
   }
-  if(m.video){const v=mk('video','pic',el);v.src=media(m.video);v.playsInline=v.autoplay=true;v.onended=()=>go(at+1);fade(0);
+  if(m.video){const v=mk('video','pic',el);v.src=media(m.video);v.playsInline=v.autoplay=true;v.onended=()=>editable||go(at+1);fade(0);
     v.play().catch(()=>{v.muted=true;v.play().catch(()=>{v.controls=true;v.dataset.tap=1})})}
   else if(audio.paused)play();
   if(m.heart)heart(mk('div','heart',el));
@@ -644,14 +692,9 @@ function go(i,dir=1){
 }
 function open(i){
   const card=(key,title,msg,more)=>({key,title:T(key+'title',title),msg:T(key+'msg',msg),...more});
-  const first=data.memories.map(m=>m.date).filter(Boolean).sort()[0];
-  const days=first?Math.floor((Date.now()-new Date(first+'T00:00'))/864e5):0;
-  const stats=[];
-  if(days>0)stats.push(card('days','days of our fairytale','And I would not trade one.',{big:days}));
-  if(photos().length)stats.push(card('pics','pictures of us and you','Still not enough.',{big:photos().length}));
   const cover={img:data.hero,title:T('title','For my favorite doctor 👑')};
   Object.defineProperty(cover,'key',{value:''});
-  slides=[cover,card('wrap','Once upon a time','A doctor met her biggest fan. 👑'),...stats,...data.memories,
+  slides=[cover,card('wrap','Once upon a time','A doctor met her biggest fan. 👑'),...data.memories,
     ...data.gallery.map((img,n)=>({img,get msg(){return data.caps[n]??(editable?'Write a caption':'')},set msg(v){data.caps[n]=v}})).filter(s=>s.img),
     ...data.videos.map(video=>({video})),card('rx','Doctor, your prescription 🩺','Rx: one long hug, three times a day. Refills: forever.'),card('end','All of you','My favorite collection.',{heart:true}),card('letter','One last letter',undefined,{letter:true}),card('fin','Happily ever after','To be continued, with you.',{finale:true})];
   walk.classList.add('on');go(i);
@@ -667,12 +710,16 @@ walk.onpointerdown=e=>{downX=e.clientX;downT=Date.now();walk.classList.add('held
 walk.onpointercancel=()=>walk.classList.remove('held');
 walk.onpointerup=e=>{
   walk.classList.remove('held');$('#slide video')?.play();
-  if(e.target.closest('#shut,[data-tap],[contenteditable=true]'))return;
+  if(e.target.closest('button,[data-tap],[contenteditable=true]'))return;
   const moved=e.clientX-downX,swipe=Math.abs(moved)>40;
-  if(!swipe&&Date.now()-downT>350)return;
+  if(!swipe&&(editable||Date.now()-downT>350))return;
   const back=swipe?moved>0:e.clientX<innerWidth*.3;
   go(at+(back?-1:1),back?-1:1);
 };
+if(editable)[['‹ Back','left',-1],['Next ›','right',1]].forEach(([text,side,dir])=>{
+  const b=mk('button','',walk,text);b.style.cssText=`position:absolute;bottom:14px;${side}:12px;z-index:6`;
+  b.onclick=e=>{e.stopPropagation();go(at+dir,dir)};
+});
 addEventListener('keydown',e=>{
   if(!walk.classList.contains('on')||e.target.isContentEditable)return;
   if(e.key==='ArrowRight')go(at+1);
@@ -867,8 +914,12 @@ function garland(q,now){
     c.restore();
   });
 }
+const sprite=document.createElement('canvas');
+let spriteStep=-1,lastFrame=0;
 function grow(now){
   if(!walk.classList.contains('on')){running=false;return}
+  if(now-lastFrame<32)return requestAnimationFrame(grow);
+  lastFrame=now;
   const w=scene.clientWidth,h=scene.clientHeight;
   if(scene.width!==w||scene.height!==h){scene.width=w;scene.height=h}
   const c=scene.getContext('2d'),base=h-12,cx=w/2;
@@ -889,7 +940,9 @@ function grow(now){
     const R=(9+cur*31)*(1+b*(Math.min(w*.3,140)/42-1))*(1+Math.sin(now/220)*.025);
     const gl=c.createRadialGradient(cx+sway,tip,0,cx+sway,tip,R*2.1);gl.addColorStop(0,b?'#ffe2a099':'#ff8cc855');gl.addColorStop(1,'#ff8cc800');c.fillStyle=gl;c.fillRect(cx-R*2.4,tip-R*2.4,R*4.8,R*4.8);
     for(let i=-1;i<2;i++)leaf(c,cx+sway,tip,R*1.25,1.571+i*.7);
-    drawRose(c,cx+sway,tip,R,Math.max(.14+cur*.5,b),now/6000);
+    const step=Math.round(Math.max(.14+cur*.5,b)*25);
+    if(step!==spriteStep){spriteStep=step;sprite.width=sprite.height=260;drawRose(sprite.getContext('2d'),130,130,100,step/25)}
+    c.save();c.translate(cx+sway,tip);c.rotate(now/6000);c.drawImage(sprite,-R*1.3,-R*1.3,R*2.6,R*2.6);c.restore();
     if(b){
       const d=R*1.25;
       c.beginPath();c.moveTo(cx-d,base);c.lineTo(cx-d,tip);c.arc(cx,tip,d,Math.PI,0);c.lineTo(cx+d,base);
