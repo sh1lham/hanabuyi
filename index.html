@@ -344,6 +344,11 @@ if(CLOUD.url){
     pub.onclick=async()=>{
       pub.disabled=true;pub.textContent='Publishing...';data.ts=Date.now();
       try{
+        for(let i=0;i<data.videos.length;i++)if(data.videos[i].startsWith('data:')){
+          pub.textContent='Uploading video '+(i+1)+'...';
+          data.videos[i]=await upload(await(await fetch(data.videos[i])).blob());touch();data.ts=Date.now();
+        }
+        refresh();
         const r=await fetch(CLOUD.url+'/storage/v1/object/story/story.json',{method:'POST',headers:{apikey:CLOUD.key,Authorization:'Bearer '+token,'x-upsert':'true','Content-Type':'application/json'},body:JSON.stringify({...data,final:true})});
         if(!r.ok)throw new Error(await r.text());
         alert('Published. She will see it when she reloads.');
@@ -529,10 +534,25 @@ if(editable){
 }
 const addV=mk('label','btn edit',extra,'Add videos');
 const vin=mk('input','',addV);vin.type='file';vin.accept='video/*';vin.multiple=true;vin.hidden=true;
-vin.onchange=()=>[...vin.files].forEach(f=>{
-  if(f.size>25e6)return alert(f.name+' is over 25 MB. Trim or compress it first.');
-  const r=new FileReader();r.onload=()=>{data.videos.push(r.result);refresh();touch()};r.readAsDataURL(f);
-});
+// online: each video is its own file in Supabase, the story only keeps its link
+async function upload(blob){
+  const name='videos/'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+(blob.type.includes('quicktime')?'.mov':blob.type.includes('webm')?'.webm':'.mp4');
+  const r=await fetch(CLOUD.url+'/storage/v1/object/story/'+name,{method:'POST',headers:{apikey:CLOUD.key,Authorization:'Bearer '+token,'Content-Type':blob.type||'video/mp4'},body:blob});
+  if(!r.ok)throw new Error(await r.text());
+  return CLOUD.url+'/storage/v1/object/public/story/'+name;
+}
+vin.onchange=async()=>{
+  const files=[...vin.files];vin.value='';
+  for(const [n,f] of files.entries()){
+    if(f.size>25e6){alert(f.name+' is over 25 MB. Trim or compress it first.');continue}
+    try{
+      addV.firstChild.textContent='Uploading '+(n+1)+' of '+files.length+'...';
+      data.videos.push(CLOUD.url?await upload(f):await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=no;r.readAsDataURL(f)}));
+      refresh();touch();
+    }catch(e){alert(f.name+' did not upload. Log out, log in and try again.\n'+e.message)}
+  }
+  addV.firstChild.textContent='Add videos';
+};
 function refresh(){
   const p=photos();
   stack.innerHTML='';
@@ -557,8 +577,10 @@ function refresh(){
   data.memories.forEach((m,i)=>{const b=mk('button','',sky,'✦');b.setAttribute('aria-label',m.title);b.style.left=(i*37+12)%86+'%';b.style.top=(i*53+15)%75+'%';b.onclick=e=>{e.stopPropagation();peek(m)}});
   vids.innerHTML='';
   data.videos.forEach((src,i)=>{
-    const box=mk('div','',vids),v=mk('video','',box);v.src=media(src);v.controls=true;v.playsInline=true;
-    v.onplay=()=>fade(0);v.onpause=()=>walk.classList.contains('on')||play();
+    const box=mk('div','',vids);
+    if(CLOUD.url&&src.startsWith('data:'))mk('p','',box,'Video '+(i+1)+' will upload when you tap Publish.');
+    else{const v=mk('video','',box);v.preload='metadata';v.src=media(src);v.controls=true;v.playsInline=true;
+      v.onplay=()=>fade(0);v.onpause=()=>walk.classList.contains('on')||play();}
     const del=mk('button','edit',box,'Remove');del.onclick=()=>{data.videos.splice(i,1);refresh();touch()};
   });
   heart(all);
@@ -893,7 +915,8 @@ function peek(m){
   box.onclick=()=>box.remove();
 }
 function mashup(){
-  if(!data.videos.length)return;
+  const clips=data.videos.filter(v=>!(token&&v.startsWith('data:')));
+  if(!clips.length)return;
   const box=mk('div','intro',document.body),vs=[0,1].map(()=>{const v=mk('video','',box);v.muted=v.playsInline=true;return v});
   mk('p','',box,'Tap for music');
   const skip=mk('button','',box,'Skip');
@@ -901,9 +924,9 @@ function mashup(){
   const end=()=>{if(over)return;over=true;clearTimeout(timer);box.classList.add('gone');setTimeout(()=>box.remove(),1600)};
   const next=()=>{
     clearTimeout(timer);
-    if(i>=data.videos.length)return end();
+    if(i>=clips.length)return end();
     const v=vs[i%2],old=vs[(i+1)%2];
-    v.onloadedmetadata=()=>{if(v.duration>6)v.currentTime=(v.duration-6)/2};v.src=media(data.videos[i++]);v.play().catch(()=>{});
+    v.onloadedmetadata=()=>{if(v.duration>6)v.currentTime=(v.duration-6)/2};v.src=media(clips[i++]);v.play().catch(()=>{});
     v.onplaying=()=>{v.classList.add('on');old.classList.remove('on')};
     v.onended=v.onerror=next;
     timer=setTimeout(next,6000);
