@@ -1047,10 +1047,11 @@ function mashup(done){
   mk('p','',box,'Loading…');
   uncover(); // the video screen is now in place
   const skip=mk('button','',box,'Skip');
-  let i=0,cur=null,pending=null,timer,over=false;
+  let i=0,cur=null,pending=null,timer,over=false,ready=0;
+  const local=[];
   const note=box.querySelector('p');
   const spare=()=>cur===vs[0]?vs[1]:vs[0];
-  const load=v=>{if(v.dataset.n!=i){v.dataset.n=i;v.preload='auto';v.src=media(clips[i])}};
+  const load=v=>{if(v.dataset.n!=i){v.dataset.n=i;v.preload='auto';v.src=local[i]}};
   // phones may refuse to autoplay (battery saver): wait for a tap instead of skipping ahead
   const kick=v=>v.play().catch(err=>{if(err.name==='NotAllowedError'){clearTimeout(timer);note.textContent='Tap to play'}});
   const resume=()=>{if(!document.hidden){if(cur)kick(cur);if(pending)kick(pending)}};
@@ -1074,7 +1075,16 @@ function mashup(done){
   };
   document.addEventListener('visibilitychange',resume);
   box.onclick=()=>{if(audio.paused)play();note.textContent='';resume()};
-  skip.onclick=end;next();
+  skip.onclick=end;
+  // download every clip completely first, so playback never waits on the network
+  const status=()=>note.textContent='Loading '+ready+' of '+clips.length+'…';
+  status();
+  Promise.all(clips.map(async(c,n)=>{
+    const url=media(c);
+    try{const r=await fetch(url);if(!r.ok)throw 0;local[n]=URL.createObjectURL(await r.blob())}
+    catch{local[n]=url}
+    ready++;if(!over&&!cur)status();
+  })).then(next);
 }
 const prev=mk('button','edit',extra,'Preview video opening');prev.onclick=()=>mashup();
 mashup();
