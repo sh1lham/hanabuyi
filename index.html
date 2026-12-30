@@ -236,7 +236,27 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 </style>
 </head>
 <body>
-<div id="curtain" style="position:fixed;inset:0;z-index:5;background:#12021f;display:grid;place-content:center;color:#f7a8ee">Loading…</div>
+<div id="curtain" style="position:fixed;inset:0;z-index:5;background:#12021f;overflow:hidden;display:grid;place-content:center;justify-items:center;gap:12px;text-align:center;color:#f7a8ee;touch-action:manipulation;user-select:none">
+  <p style="margin:0;font-size:1.5rem">Getting our story ready…</p>
+  <p style="margin:0">Catch the hearts while you wait</p>
+  <b id="score" style="font-size:2.4rem">0 💗</b>
+  <progress id="bar" max="100" value="0" style="width:min(240px,70vw);accent-color:#f7a8ee"></progress>
+  <small id="pct">Opening the letter…</small>
+</div>
+<script>
+(()=>{
+  const c=document.getElementById('curtain'),score=document.getElementById('score');let n=0;
+  const spawn=()=>{
+    if(!c.isConnected)return clearInterval(t);
+    const h=document.createElement('span');h.textContent=['💗','🌹','👑','🩺'][Math.random()*4|0];
+    h.style.cssText='position:absolute;bottom:-60px;font-size:2.4rem;padding:8px;cursor:pointer;left:'+Math.random()*82+'%';
+    c.append(h);
+    h.animate([{translate:'0 0'},{translate:'0 -'+(innerHeight+120)+'px'}],4500).onfinish=()=>h.remove();
+    h.onpointerdown=()=>{score.textContent=++n+' 💗';h.remove()};
+  };
+  const t=setInterval(spawn,600);
+})();
+</script>
 <canvas id="petals"></canvas>
 <div id="gate" role="button" tabindex="0"><div id="env"></div><p data-k="letter">A letter for you. Tap to open.</p></div>
 <div id="walk"><div id="bars"></div><button id="shut" aria-label="Close">×</button><div id="slide"></div></div>
@@ -348,6 +368,7 @@ render();
 // iPhone plays saved media reliably from blob: links, not from long data: text
 const blobs=new Map();
 function media(d){
+  if(blobs.has(d))return blobs.get(d);
   if(!d||!d.startsWith('data:'))return d||'';
   if(!blobs.has(d)){
     const i=d.indexOf(','),bin=atob(d.slice(i+1)),bytes=new Uint8Array(bin.length);
@@ -1087,7 +1108,26 @@ function mashup(done){
   })).then(next);
 }
 const prev=mk('button','edit',extra,'Preview video opening');prev.onclick=()=>mashup();
-mashup();
+// download every video, photo and the song before anything can be viewed
+async function preload(){
+  const files=new Set([...data.videos,data.song].filter(Boolean)),pics=new Set();
+  (function walkData(o){for(const v of Object.values(o||{})){
+    if(typeof v==='string'){if(!files.has(v)&&(v.startsWith('data:image/')||v.includes('/story/photos/')))pics.add(v)}
+    else if(v&&typeof v==='object')walkData(v)}})(data);
+  const total=files.size+pics.size+1;let done=0;
+  const tick=()=>{const p=Math.round(++done/total*100);const bar=$('#bar');if(bar){bar.value=p;$('#pct').textContent=p+'% loaded'}};
+  await Promise.all([
+    document.fonts.ready.then(tick),
+    ...[...files].map(async u=>{try{const r=await fetch(media(u));if(r.ok)blobs.set(u,URL.createObjectURL(await r.blob()))}catch{}tick()}),
+    ...[...pics].map(u=>new Promise(ok=>{const im=new Image();im.onload=im.onerror=()=>{tick();ok()};im.src=u}))
+  ]);
+  if(data.song&&audio.paused)audio.src=media(data.song);
+}
+// after a minute on very slow internet, offer a way in
+const late=setTimeout(()=>{const b=mk('button','',$('#curtain'),'Taking too long? Open now');b.onclick=()=>start()},60000);
+let started=false;
+const start=()=>{if(started)return;started=true;clearTimeout(late);mashup()};
+preload().finally(start);
 </script>
 </body>
 </html>
