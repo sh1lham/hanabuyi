@@ -1078,7 +1078,7 @@ function mashup(done){
   const load=v=>{if(v.dataset.n!=i){v.dataset.n=i;v.preload='auto';v.src=local[i]}};
   // phones may refuse to autoplay (battery saver): wait for a tap instead of skipping ahead
   const kick=v=>v.play().catch(err=>{if(err.name==='NotAllowedError'){clearTimeout(timer);note.textContent='Tap to play'}});
-  const resume=()=>{if(!document.hidden){if(cur)kick(cur);if(pending)kick(pending)}};
+  const resume=()=>{if(!document.hidden){if(cur&&!cur.ended)kick(cur);if(pending)kick(pending)}};
   const end=()=>{if(over)return;over=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);box.classList.add('gone');setTimeout(()=>box.remove(),1600);if(typeof done==='function')done()};
   const later=ms=>{clearTimeout(timer);timer=setTimeout(()=>document.hidden?later(ms):next(),ms)};
   const next=()=>{
@@ -1086,11 +1086,11 @@ function mashup(done){
     if(i>=clips.length)return end();
     const v=spare(),old=cur;
     load(v);i++;pending=v;
-    v.loop=true; // the current clip keeps moving until the next one is really playing
+    v.loop=false; // each clip plays once
     v.onplaying=()=>{
       if(pending!==v)return;
       pending=null;cur=v;v.classList.add('on');old?.classList.remove('on');note.textContent=audio.paused?'Tap for music':'';
-      later(6000);
+      later(6000);v.onended=()=>{if(cur===v&&!pending)next()}; // short clip: move on
       setTimeout(()=>{if(old&&cur===v){old.pause();if(!over&&i<clips.length)load(old)}},2100);
     };
     v.onerror=()=>{if(pending===v)next()};
