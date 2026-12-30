@@ -227,8 +227,11 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 .trio figcaption{position:relative;inset:auto;flex:none;align-self:center;max-width:96%;margin-top:12px;padding:3px 10px;background:#fff;color:#1b052e;border:2px solid #1b052e;border-radius:14px;font:700 .8rem/1.25 'Comic Sans MS','Comic Neue',cursive;overflow:visible}
 .trio figcaption::before{content:'';position:absolute;left:50%;bottom:100%;translate:-50%;border:8px solid transparent;border-top:0;border-bottom:11px solid #1b052e}
 .trio figcaption::after{content:'';position:absolute;left:50%;bottom:calc(100% - 3px);translate:-50%;border:6px solid transparent;border-top:0;border-bottom:10px solid #fff}
-/* whole photo, no cropping */
-.trio img,.trio video{object-fit:contain;object-position:50% 100%;border:0;outline:0;border-radius:0;box-shadow:none;filter:drop-shadow(0 6px 10px #0008)}
+/* bigger pictures on the three-photo pages */
+#slide.wrapped.wrapped{padding:64px 10px 56px}
+.trio.trio{width:min(100%,480px);max-height:none;margin-top:0}
+.trio img,.trio video{object-position:50% 30%}
+#slide .trio figcaption{font-size:.95rem;padding:2px 8px;border-width:2px;box-shadow:2px 2px 0 #111}
 </style>
 </head>
 <body>
