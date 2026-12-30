@@ -84,7 +84,7 @@ section.show::after{transform:none}
 .intro::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmin 6vmin #000c;background:radial-gradient(circle at 80% 10%,#ffb45a40,transparent 55%);animation:leak 5s ease-in-out infinite alternate}
 @keyframes leak{to{opacity:.4}}
 .intro p,.intro button{z-index:1}
-.intro video.on{opacity:1;transform:none}
+.intro video.on{opacity:1;transform:none} @media(min-aspect-ratio:1/1){.intro video{object-fit:contain}}
 .intro p{position:absolute;bottom:80px;width:100%;text-shadow:0 0 10px #000}
 .intro button{position:absolute;bottom:24px;right:20px}
 </style>
