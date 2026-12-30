@@ -79,8 +79,8 @@ section.show::after{transform:none}
 .heart i{aspect-ratio:1;background:center/cover}
 .vine{position:fixed;top:0;width:80px;height:100%;pointer-events:none;z-index:3;opacity:.55}
 .intro{position:fixed;inset:0;z-index:6;background:#12021f;transition:opacity 1.5s;cursor:pointer}
-.intro.gone{opacity:0;pointer-events:none}
-.intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.12);transition:opacity 2s ease-in-out,transform 7s;filter:sepia(.3) saturate(1.25) contrast(.92) brightness(1.06)}
+.intro.gone{opacity:0}
+.intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform:scale(1.12);transition:opacity 2s ease-in-out,transform 7s}
 .intro::after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmin 6vmin #000c;background:radial-gradient(circle at 80% 10%,#ffb45a40,transparent 55%);animation:leak 5s ease-in-out infinite alternate}
 @keyframes leak{to{opacity:.4}}
 .intro p,.intro button{z-index:1}
@@ -156,8 +156,8 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 #bars,#shut{z-index:5}
 /* big photos: the frame follows the photo, so faces are never cut off */
 #slide:has(>.pic):not(.fin){justify-content:center;padding:70px 10px 112px}
-#slide>div.pic.pic{width:auto;height:auto;max-width:94vw;aspect-ratio:auto;border-radius:18px;border-width:5px;flex-shrink:0}
-#slide>div.pic.pic img{width:auto;height:auto;max-width:calc(94vw - 10px);max-height:58vh;min-height:min(46vh,100vw);object-fit:contain;display:block;animation:none}
+#slide>div.pic.pic{width:auto;height:auto;max-width:80vw;aspect-ratio:auto;border-radius:18px;border-width:5px;flex-shrink:0}
+#slide>div.pic.pic img{width:auto;height:auto;max-width:min(calc(80vw - 10px),360px);max-height:40vh;object-fit:contain;display:block;animation:none}
 #slide.wrapped{padding:70px 12px 112px}
 .trio img{object-position:50% 25%}
 .scene{transform-origin:50% 100%}
@@ -167,7 +167,7 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 #slide.w1{background:linear-gradient(150deg,#12b886,#0b7285 55%,#3b1d66)}
 #slide.w2{background:linear-gradient(150deg,#5b2eff,#c026d3 55%,#ff5fa2)}
 #slide.wrapped h2{order:-1;color:#fff;font:900 clamp(2rem,10vw,3.2rem)/1 system-ui,sans-serif;text-shadow:3px 3px 0 #0005;rotate:-3deg}
-.trio{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.25fr 1fr;gap:10px;width:min(100%,420px);flex:1;min-height:0;margin-top:8px}
+.trio{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.25fr 1fr;gap:10px;width:min(88%,340px);flex:1;min-height:0;max-height:48vh;margin-top:8px}
 .trio figure{position:relative;margin:0;min-height:0;border:5px solid #fff;border-radius:18px;overflow:hidden;background:#0006;box-shadow:0 12px 26px #0007;animation:slam .7s calc(2.3s + var(--i,0s)) cubic-bezier(.2,1.5,.4,1) both}
 .trio figure:nth-child(1){grid-column:1/-1;rotate:-2deg}.trio figure:nth-child(2){rotate:2.5deg;--i:.25s}.trio figure:nth-child(3){rotate:-2.5deg;--i:.5s}
 .trio.n1 figure{grid-row:1/-1}.trio.n2 figure{grid-column:1/-1}
@@ -220,6 +220,7 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 </style>
 </head>
 <body>
+<div id="curtain" style="position:fixed;inset:0;z-index:5;background:#12021f;display:grid;place-content:center;color:#f7a8ee">Loading…</div>
 <canvas id="petals"></canvas>
 <div id="gate" role="button" tabindex="0"><div id="env"></div><p data-k="letter">A letter for you. Tap to open.</p></div>
 <div id="walk"><div id="bars"></div><button id="shut" aria-label="Close">×</button><div id="slide"></div></div>
@@ -1013,22 +1014,39 @@ function peek(m){
 }
 function mashup(done){
   const clips=data.videos.filter(v=>!(token&&v.startsWith('data:')));
-  if(!clips.length)return;
+  const uncover=()=>document.querySelector('#curtain')?.remove();
+  if(!clips.length)return uncover();
   const box=mk('div','intro',document.body),vs=[0,1].map(()=>{const v=mk('video','',box);v.muted=v.playsInline=true;return v});
-  mk('p','',box,audio.paused?'Tap for music':'');
+  mk('p','',box,'Loading…');
+  uncover(); // the video screen is now in place
   const skip=mk('button','',box,'Skip');
-  let i=0,timer,over=false;
-  const end=()=>{if(over)return;over=true;clearTimeout(timer);box.classList.add('gone');setTimeout(()=>box.remove(),1600);if(typeof done==='function')done()};
+  let i=0,cur=null,pending=null,timer,over=false;
+  const note=box.querySelector('p');
+  const spare=()=>cur===vs[0]?vs[1]:vs[0];
+  const load=v=>{if(v.dataset.n!=i){v.dataset.n=i;v.preload='auto';v.src=media(clips[i])}};
+  // phones may refuse to autoplay (battery saver): wait for a tap instead of skipping ahead
+  const kick=v=>v.play().catch(err=>{if(err.name==='NotAllowedError'){clearTimeout(timer);note.textContent='Tap to play'}});
+  const resume=()=>{if(!document.hidden){if(cur)kick(cur);if(pending)kick(pending)}};
+  const end=()=>{if(over)return;over=true;clearTimeout(timer);document.removeEventListener('visibilitychange',resume);box.classList.add('gone');setTimeout(()=>box.remove(),1600);if(typeof done==='function')done()};
+  const later=ms=>{clearTimeout(timer);timer=setTimeout(()=>document.hidden?later(ms):next(),ms)};
   const next=()=>{
-    clearTimeout(timer);
+    if(over)return;
     if(i>=clips.length)return end();
-    const v=vs[i%2],old=vs[(i+1)%2];
-    v.onloadedmetadata=()=>{if(v.duration>6)v.currentTime=(v.duration-6)/2};v.src=media(clips[i++]);v.play().catch(()=>{});
-    v.onplaying=()=>{v.classList.add('on');old.classList.remove('on')};
-    v.onended=v.onerror=next;
-    timer=setTimeout(next,6000);
+    const v=spare(),old=cur;
+    load(v);i++;pending=v;
+    v.loop=true; // the current clip keeps moving until the next one is really playing
+    v.onplaying=()=>{
+      if(pending!==v)return;
+      pending=null;cur=v;v.classList.add('on');old?.classList.remove('on');note.textContent=audio.paused?'Tap for music':'';
+      later(6000);
+      setTimeout(()=>{if(old&&cur===v){old.pause();if(!over&&i<clips.length)load(old)}},2100);
+    };
+    v.onerror=()=>{if(pending===v)next()};
+    later(20000); // give up on a clip that never loads
+    kick(v);
   };
-  box.onclick=()=>{if(audio.paused)play();box.querySelector('p').textContent=''};
+  document.addEventListener('visibilitychange',resume);
+  box.onclick=()=>{if(audio.paused)play();note.textContent='';resume()};
   skip.onclick=end;next();
 }
 const prev=mk('button','edit',extra,'Preview video opening');prev.onclick=()=>mashup();
