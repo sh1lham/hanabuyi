@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Our story</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bangers&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
@@ -220,7 +220,7 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 #slide:has(.heart) h2,#slide:has(.heart) .msg{color:#fff;text-shadow:0 2px 12px #4b0a40}
 /* comic captions: under the picture, never on it */
 .trio{position:relative;z-index:5}
-#slide .trio figcaption{font:700 1rem/1.25 'Comic Neue','Comic Sans MS',cursive;color:#111;background:#fff;border-width:2.5px;box-shadow:3px 3px 0 #111;padding:5px 12px;min-width:60%;text-align:center}
+#slide .trio figcaption{font:400 1.2rem/1.2 'Bangers','Comic Sans MS',cursive;letter-spacing:.06em;color:#111;background:#fff;border-width:2.5px;box-shadow:3px 3px 0 #111;padding:5px 12px;min-width:60%;text-align:center}
 .trio{max-height:56vh;row-gap:12px}
 .trio figure{display:flex;flex-direction:column;border:0;border-radius:0;overflow:visible;background:none;box-shadow:none}
 .trio img,.trio video{flex:1;min-height:0;height:0;border:4px solid #fff;outline:2px solid #1b052e;border-radius:8px;box-shadow:0 10px 22px #0007}
@@ -756,7 +756,7 @@ function open(i){
   const card=(key,title,msg,more)=>({key,title:T(key+'title',title),msg:T(key+'msg',msg),...more});
   const cover={img:data.hero,title:T('title','For my favorite doctor 👑')};
   Object.defineProperty(cover,'key',{value:''});
-  slides=[cover,card('wrap','Once upon a time','A doctor met her biggest fan. 👑'),...data.memories,
+  slides=[cover,card('wrap2',T('wraptitle','Once upon a time'),'A doctor met her biggest fan, which is meee, SHILHAM 👑'),...data.memories,
     ...wrapped(),...(data.videos.length?[{montage:true,title:T('montage','Our moments, on repeat')}]:[]),card('rx','Doctor, your prescription 🩺','Rx: one long hug, three times a day. Refills: forever.'),card('end','All of you','My favorite collection.',{heart:true}),card('letter','One last letter',undefined,{letter:true}),card('fin','Happily ever after','To be continued, with you.',{finale:true})];
   walk.classList.add('on');go(i);
 }
