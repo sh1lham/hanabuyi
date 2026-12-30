@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Our story</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@700&display=swap">
 <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Cormorant+Garamond:wght@500&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
@@ -218,6 +219,8 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 @keyframes turnrays{to{rotate:360deg}}
 #slide:has(.heart) h2,#slide:has(.heart) .msg{color:#fff;text-shadow:0 2px 12px #4b0a40}
 /* comic captions: under the picture, never on it */
+.trio{position:relative;z-index:5}
+#slide .trio figcaption{font:700 1rem/1.25 'Comic Neue','Comic Sans MS',cursive;color:#111;background:#fff;border-width:2.5px;box-shadow:3px 3px 0 #111;padding:5px 12px;min-width:60%;text-align:center}
 .trio{max-height:56vh;row-gap:12px}
 .trio figure{display:flex;flex-direction:column;border:0;border-radius:0;overflow:visible;background:none;box-shadow:none}
 .trio img,.trio video{flex:1;min-height:0;height:0;border:4px solid #fff;outline:2px solid #1b052e;border-radius:8px;box-shadow:0 10px 22px #0007}
