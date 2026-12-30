@@ -245,7 +245,7 @@ const idb=(mode,fn)=>new Promise((ok,no)=>{
   q.onupgradeneeded=()=>q.result.createObjectStore('s');q.onerror=()=>no(q.error);
   q.onsuccess=()=>{const tx=q.result.transaction('s',mode),r=fn(tx.objectStore('s'));tx.oncomplete=()=>{q.result.close();ok(r.result)};tx.onabort=()=>no(tx.error)};
 });
-const draft=(CLOUD.url?!token:saved?.final)?null:await Promise.race([idb('readonly',o=>o.get(location.pathname)),new Promise(r=>setTimeout(r,1500))]).catch(()=>null);
+const draft=(CLOUD.url?!token:saved?.final)?null:await Promise.race([idb('readonly',o=>o.get(location.pathname)),new Promise(r=>setTimeout(r,60000))]).catch(()=>null);
 const data=draft&&draft.ts>(base?.ts||0)?draft:base||{text:{},song:'',memories:[
  {date:'',title:'On this day, we met',msg:'I had no idea that an ordinary day was about to become my favorite one.'},
  {date:'',title:'On this day, our first date',msg:'I was trying so hard to act calm. I was not calm.'},
