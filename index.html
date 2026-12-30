@@ -228,6 +228,7 @@ textarea{width:100%;font:inherit;color:#461461;background:#fdf0ff;border:0;borde
 .trio figcaption::before{content:'';position:absolute;left:50%;bottom:100%;translate:-50%;border:8px solid transparent;border-top:0;border-bottom:11px solid #1b052e}
 .trio figcaption::after{content:'';position:absolute;left:50%;bottom:calc(100% - 3px);translate:-50%;border:6px solid transparent;border-top:0;border-bottom:10px solid #fff}
 /* bigger pictures on the three-photo pages */
+.trio.n3{grid-template-rows:.8fr 1.2fr}
 #slide.wrapped.wrapped{padding:64px 30px 96px}
 .trio.trio{width:min(100%,440px);max-height:none;margin-top:0}
 .trio img,.trio video{object-position:50% 30%}
@@ -762,7 +763,7 @@ function open(i){
   const cover={img:data.hero,title:T('title','For my favorite doctor 👑')};
   Object.defineProperty(cover,'key',{value:''});
   slides=[cover,card('wrap2',T('wraptitle','Once upon a time'),'A doctor met her biggest fan, which is meee, SHILHAM 👑'),...data.memories,
-    ...wrapped(),...(data.videos.length?[{montage:true,title:T('montage','Our moments, on repeat')}]:[]),card('rx','Doctor, your prescription 🩺','Rx: one long hug, three times a day. Refills: forever.'),card('end','All of you','My favorite collection.',{heart:true}),card('letter','One last letter',undefined,{letter:true}),card('fin','Happily ever after','To be continued, with you.',{finale:true})];
+    ...wrapped(),card('rx','Doctor, your prescription 🩺','Rx: one long hug, three times a day. Refills: forever.'),card('end','All of you','My favorite collection.',{heart:true}),card('letter','One last letter',undefined,{letter:true}),card('fin','Happily ever after','To be continued, with you.',{finale:true})];
   walk.classList.add('on');go(i);
 }
 const shut=()=>{
